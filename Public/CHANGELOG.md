@@ -1,5 +1,19 @@
 ## Changelog
 
+### Release 0.1.0 Version
+
+#### Changed
+
+-   Refactored to use **EntityFinder** (`GymMed-Entity_Finder`) as a dependency for reusable enemy/container targeting and built-in enemy dataset/catalog code (separated reusable logic/data from mod-specific loot application).
+
+#### Added
+
+-   New publish events (Mods Communicator): `AddLootToContainer`, `RemoveOriginalLoot`, `ApplyLootToTargetByUid`, `RemoveLootFromTargetByUid`, `SetLootReduction`, `SetLootIncrease`, `IncreaseLootChancesUniform`, `RemoveLootRuleById`, `ClearAppliedLootState`.
+-   New subscribe/result event: `LootManager@ApplyResult` (published after direct UID apply/remove operations).
+-   OEB-style direct target-by-UID apply/remove (no scan) with source-tagged idempotency (`sourceId`/`lootId`).
+-   Container loot-rule targeting and original-loot removal support for item containers/chests.
+-   Pre-roll drop-definition reduction/increase controls for existing loot rules.
+
 ### Release 0.0.6 Version
 
 #### Fixed

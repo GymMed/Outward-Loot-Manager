@@ -150,6 +150,124 @@ namespace OutwardLootManager.Events
                     ExceptionsParams
                 )
             );
+
+            EventBus.RegisterEvent(
+                OutwardLootManager.EVENT_BUS_ALL_GUID,
+                EventBusSubscriber.Event_AddLootToContainer,
+                "Add loot rule for item containers/chests. Use sourceId for idempotent reapply.",
+                EventRegistryParamsHelper.Combine(
+                    EventRegistryParamsHelper.Get(EventRegistryParams.LootId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.SourceId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ContainerUid),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ContainerItemId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ContainerNameContains),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ContainerSpecialType),
+                    DropRateParams,
+                    DropChanceProvideWaysParams,
+                    DropChanceParams
+                )
+            );
+
+            EventBus.RegisterEvent(
+                OutwardLootManager.EVENT_BUS_ALL_GUID,
+                EventBusSubscriber.Event_RemoveOriginalLoot,
+                "Register a rule that removes original loot from matching targets (characters or containers).",
+                EventRegistryParamsHelper.Combine(
+                    EventRegistryParamsHelper.Get(EventRegistryParams.LootId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.SourceId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RemovalMode),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RemovalPercent),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RemovalBudgetBasis),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.TargetType),
+                    EnvironmentConditionsParams,
+                    UniqueEnemiesParams,
+                    ExceptionsParams,
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ContainerUid),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ContainerItemId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ContainerNameContains),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ContainerSpecialType)
+                )
+            );
+
+            EventBus.RegisterEvent(
+                OutwardLootManager.EVENT_BUS_ALL_GUID,
+                EventBusSubscriber.Event_ApplyLootToTargetByUid,
+                "Directly apply loot to a specific target UID (no scan). OEB-style target+source idempotent apply.",
+                EventRegistryParamsHelper.Combine(
+                    EventRegistryParamsHelper.Get(EventRegistryParams.TargetUid),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.TargetType),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.SourceId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.LootId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RequestId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RemovalMode),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RemovalPercent),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RemovalBudgetBasis),
+                    DropRateParams,
+                    DropChanceProvideWaysParams,
+                    DropChanceParams
+                )
+            );
+
+            EventBus.RegisterEvent(
+                OutwardLootManager.EVENT_BUS_ALL_GUID,
+                EventBusSubscriber.Event_RemoveLootFromTargetByUid,
+                "Directly remove original loot from a specific target UID (no scan). Idempotent by sourceId+ruleId.",
+                EventRegistryParamsHelper.Combine(
+                    EventRegistryParamsHelper.Get(EventRegistryParams.TargetUid),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.TargetType),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.SourceId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.LootId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RequestId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RemovalMode),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.RemovalPercent)
+                )
+            );
+
+            EventBus.RegisterEvent(
+                OutwardLootManager.EVENT_BUS_ALL_GUID,
+                EventBusSubscriber.Event_SetLootReduction,
+                "Set/update pre-roll drop-definition reduction for an existing loot rule (by lootId). Reduction is applied from base rule on next application/generation.",
+                EventRegistryParamsHelper.Combine(
+                    EventRegistryParamsHelper.Get(EventRegistryParams.LootId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ReductionPercent),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.ReductionSeed)
+                )
+            );
+
+            EventBus.RegisterEvent(
+                OutwardLootManager.EVENT_BUS_ALL_GUID,
+                EventBusSubscriber.Event_SetLootIncrease,
+                "Set/update pre-roll drop-definition increase for an existing loot rule (by lootId). Mode RandomBudget distributes extra weight budget randomly; UniformScale scales each chance relatively.",
+                EventRegistryParamsHelper.Combine(
+                    EventRegistryParamsHelper.Get(EventRegistryParams.LootId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.IncreasePercent),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.IncreaseMode),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.IncreaseSeed)
+                )
+            );
+
+            EventBus.RegisterEvent(
+                OutwardLootManager.EVENT_BUS_ALL_GUID,
+                EventBusSubscriber.Event_IncreaseLootChancesUniform,
+                "Convenience: uniformly increase all loot chances/weights by percent for an existing loot rule (by lootId).",
+                EventRegistryParamsHelper.Combine(
+                    EventRegistryParamsHelper.Get(EventRegistryParams.LootId),
+                    EventRegistryParamsHelper.Get(EventRegistryParams.IncreasePercent)
+                )
+            );
+
+            EventBus.RegisterEvent(
+                OutwardLootManager.EVENT_BUS_ALL_GUID,
+                EventBusSubscriber.Event_RemoveLootRuleById,
+                "Remove a registered loot rule by lootId (incoming command). No-op if not found.",
+                EventRegistryParamsHelper.Get(EventRegistryParams.LootId)
+            );
+
+            EventBus.RegisterEvent(
+                OutwardLootManager.EVENT_BUS_ALL_GUID,
+                EventBusSubscriber.Event_ClearAppliedLootState,
+                "Clear in-memory applied-loot idempotency state (allows direct-apply reapplication)."
+            );
         }
     }
 }

@@ -1,5 +1,7 @@
 ﻿using OutwardLootManager.Drop;
 using OutwardLootManager.Managers;
+using OutwardLootManager.Reduction;
+using OutwardLootManager.Removal;
 using OutwardLootManager.Utility.Enums;
 using OutwardModsCommunicator.EventBus;
 using System;
@@ -144,7 +146,52 @@ namespace OutwardLootManager.Utility.Helpers.Static
                 return true;
             }
 
+            // Convenience: pool of item IDs (random one-of-group / all)
+            List<int> pool = payload.Get<List<int>>(EventRegistryParamsHelper.Get(EventRegistryParams.ItemIdPool).key, null);
+            if (pool != null && pool.Count > 0)
+            {
+                string mode = payload.Get<string>(EventRegistryParamsHelper.Get(EventRegistryParams.PoolPickMode).key, "OneRandom");
+                int seed = payload.Get<int>(EventRegistryParamsHelper.Get(EventRegistryParams.PoolPickSeed).key, int.MinValue);
+                List<ItemDropChance> poolDrops = BuildPoolDropChances(pool, mode, seed == int.MinValue ? (int?)null : seed);
+                FillRuleWithDropRate(lootRule, payload, poolDrops);
+                if (string.Equals(mode, "OneRandom", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(mode))
+                {
+                    // Force one pick from the weighted pool.
+                    lootRule.itemDropRate.MinNumberOfDrops = 1;
+                    lootRule.itemDropRate.MaxNumberOfDrops = 1;
+                    lootRule.itemDropRate.EmptyDropChance = 0;
+                }
+                return true;
+            }
+
             return false;
+        }
+
+        public static List<ItemDropChance> BuildPoolDropChances(List<int> pool, string mode, int? seed)
+        {
+            List<ItemDropChance> result = new List<ItemDropChance>();
+            if (pool == null || pool.Count == 0) return result;
+
+            bool oneRandom = string.IsNullOrEmpty(mode) || string.Equals(mode, "OneRandom", StringComparison.OrdinalIgnoreCase);
+            if (oneRandom && seed.HasValue)
+            {
+                // Deterministic preselection (one selected candidate).
+                System.Random rng = new System.Random(seed.Value);
+                int picked = pool[rng.Next(pool.Count)];
+                result.Add(new ItemDropChance { ItemID = picked, DropChance = 1, MinDropCount = 1, MaxDropCount = 1 });
+                return result;
+            }
+
+            foreach (int id in pool)
+            {
+                if (id <= 0) continue;
+                result.Add(new ItemDropChance { ItemID = id, DropChance = 1, MinDropCount = 1, MaxDropCount = 1 });
+            }
+
+            if (oneRandom && result.Count == 0 && pool.Count > 0)
+                result.Add(new ItemDropChance { ItemID = pool[0], DropChance = 1, MinDropCount = 1, MaxDropCount = 1 });
+
+            return result;
         }
 
         public static void FillRuleWithDropRate(LootRule lootRule, EventPayload payload, ItemDropChance itemDropChance)
@@ -319,6 +366,76 @@ namespace OutwardLootManager.Utility.Helpers.Static
             itemDropChance.ChanceReduction = chanceReduction;
 
             return itemDropChance;
+        }
+
+        public static bool TryToFillRemovalPolicy(LootRule lootRule, EventPayload payload)
+        {
+            if (lootRule == null || payload == null)
+                return false;
+
+            string modeText = payload.Get<string>(EventRegistryParamsHelper.Get(EventRegistryParams.RemovalMode).key, null);
+            float percent = payload.Get<float>(EventRegistryParamsHelper.Get(EventRegistryParams.RemovalPercent).key, 0f);
+
+            if (string.IsNullOrWhiteSpace(modeText) || percent <= 0f)
+                return false;
+
+            if (!Enum.TryParse(modeText, true, out RemovalMode mode) || mode == RemovalMode.None)
+                return false;
+
+            string basisText = payload.Get<string>(EventRegistryParamsHelper.Get(EventRegistryParams.RemovalBudgetBasis).key, null);
+            RemovalBudgetBasis basis = RemovalBudgetBasis.ItemCount;
+            if (!string.IsNullOrWhiteSpace(basisText))
+                Enum.TryParse(basisText, true, out basis);
+
+            lootRule.RemovalPolicy = new RemovalPolicy
+            {
+                Mode = mode,
+                Percent = percent,
+                BudgetBasis = basis
+            };
+            return true;
+        }
+
+        public static bool TryToFillReductionPolicy(LootRule lootRule, EventPayload payload)
+        {
+            if (lootRule == null || payload == null)
+                return false;
+
+            float percent = payload.Get<float>(EventRegistryParamsHelper.Get(EventRegistryParams.ReductionPercent).key, 0f);
+            if (percent <= 0f)
+                return false;
+
+            int seed = payload.Get<int>(EventRegistryParamsHelper.Get(EventRegistryParams.ReductionSeed).key, int.MinValue);
+            lootRule.ReductionPolicy = new DropReductionPolicy
+            {
+                Percent = percent,
+                RandomSeed = seed == int.MinValue ? (int?)null : seed
+            };
+            return true;
+        }
+
+        public static bool TryToFillIncreasePolicy(LootRule lootRule, EventPayload payload)
+        {
+            if (lootRule == null || payload == null)
+                return false;
+
+            float percent = payload.Get<float>(EventRegistryParamsHelper.Get(EventRegistryParams.IncreasePercent).key, 0f);
+            if (percent <= 0f)
+                return false;
+
+            string modeText = payload.Get<string>(EventRegistryParamsHelper.Get(EventRegistryParams.IncreaseMode).key, null);
+            DropIncreaseMode mode = DropIncreaseMode.RandomBudget;
+            if (!string.IsNullOrWhiteSpace(modeText))
+                Enum.TryParse(modeText, true, out mode);
+
+            int seed = payload.Get<int>(EventRegistryParamsHelper.Get(EventRegistryParams.IncreaseSeed).key, int.MinValue);
+            lootRule.IncreasePolicy = new DropIncreasePolicy
+            {
+                Percent = percent,
+                Mode = mode,
+                RandomSeed = seed == int.MinValue ? (int?)null : seed
+            };
+            return true;
         }
     }
 }

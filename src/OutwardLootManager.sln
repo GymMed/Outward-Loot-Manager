@@ -5,6 +5,8 @@ VisualStudioVersion = 17.5.33530.505
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "OutwardLootManager", "OutwardLootManager.csproj", "{BBA7CE87-D2AA-4646-A6B2-5614301D738A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OutwardLootManager.Tests", "OutwardLootManager.Tests\OutwardLootManager.Tests.csproj", "{C87B85D0-41E5-4372-B44E-B8850C76AF37}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{BBA7CE87-D2AA-4646-A6B2-5614301D738A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BBA7CE87-D2AA-4646-A6B2-5614301D738A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BBA7CE87-D2AA-4646-A6B2-5614301D738A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C87B85D0-41E5-4372-B44E-B8850C76AF37}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C87B85D0-41E5-4372-B44E-B8850C76AF37}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C87B85D0-41E5-4372-B44E-B8850C76AF37}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C87B85D0-41E5-4372-B44E-B8850C76AF37}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

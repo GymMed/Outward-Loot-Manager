@@ -1,9 +1,5 @@
-﻿using OutwardLootManager.Utility.Data;
+using EntityFinder.Core;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace OutwardLootManager.Utility.Enums
 {
@@ -17,10 +13,10 @@ namespace OutwardLootManager.Utility.Enums
     public struct BossID
     {
         public BossCategories Category;
-        public EnemyIdentificationGroupData EnemyData;
+        public EnemyIdentityGroup EnemyData;
         public Enum EnumValue;
 
-        public BossID(BossCategories category, EnemyIdentificationGroupData data, Enum enumValue = null)
+        public BossID(BossCategories category, EnemyIdentityGroup data, Enum enumValue = null)
         {
             Category = category;
             EnemyData = data;
@@ -31,9 +27,12 @@ namespace OutwardLootManager.Utility.Enums
         {
             string enemiesData = "";
 
-            foreach(EnemyIdentificationData enemy in EnemyData.Enemies)
+            if (EnemyData?.Identities != null)
             {
-                enemiesData += $"Name {enemy.DisplayName} Id {enemy.ID} enum {EnumValue.ToString()}";
+                foreach (EnemyIdentity enemy in EnemyData.Identities)
+                {
+                    enemiesData += $"Name {enemy.DisplayName} Id {enemy.Id} enum {EnumValue}";
+                }
             }
 
             return $"{Category}:{enemiesData}";

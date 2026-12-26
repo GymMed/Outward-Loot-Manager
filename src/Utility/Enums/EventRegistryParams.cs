@@ -37,6 +37,26 @@ namespace OutwardLootManager.Utility.Enums
         LoadLootsXmlFilePath,
         StoreLootsXmlFilePath,
         LootRuleId,
+        // new: removal + container/targeting + direct apply
+        TargetUid,
+        TargetType,
+        SourceId,
+        RequestId,
+        RemovalMode,
+        RemovalPercent,
+        RemovalBudgetBasis,
+        ReductionPercent,
+        ReductionSeed,
+        IncreasePercent,
+        IncreaseMode,
+        IncreaseSeed,
+        ContainerUid,
+        ContainerItemId,
+        ContainerNameContains,
+        ContainerSpecialType,
+        ItemIdPool,
+        PoolPickMode,
+        PoolPickSeed,
     }
 
     public static class EventRegistryParamsHelper
@@ -48,7 +68,7 @@ namespace OutwardLootManager.Utility.Enums
                 [EventRegistryParams.ItemId] = ("itemId", typeof(int), "Required if itemDropChance/listOfItemDropChances is not provided. Loot item ID."),
                 [EventRegistryParams.DropChance] = ("dropChance", typeof(int), "Optional. Default is 10. Determines chance of dropping item. You can provide ItemDropChance instead if you like."),
                 [EventRegistryParams.MinDropCount] = ("minDropCount", typeof(int), "Optional. Default is 1. Provides minimum amount of items could be dropped. You can provide ItemDropChance instead if you like."),
-                [EventRegistryParams.MaxDropCount] = ("dropChance", typeof(int), "Optional. Default is 1. Provides maximum amount of items could be dropped. You can provide ItemDropChance instead if you like."),
+                [EventRegistryParams.MaxDropCount] = ("maxDropCount", typeof(int), "Optional. Default is 1. Provides maximum amount of items could be dropped. You can provide ItemDropChance instead if you like."),
                 [EventRegistryParams.MinDiceRollValue] = ("minDiceRollValue", typeof(int), "Optional. Default is 0. Sets the lowest dice roll value at which item drop chances begin to count. Use together with 'maxDiceRollValue' and 'maxDiceValue'. You can provide ItemDropChance instead if you like."),
                 [EventRegistryParams.MaxDiceRollValue] = ("maxDiceRollValue", typeof(int), "Optional. Default is 0. Sets the highest dice roll value considered when calculating item drop chances. Use together with 'minDiceRollValue' and 'maxDiceValue'. You can provide ItemDropChance instead if you like."),
                 [EventRegistryParams.EnemyId] = ("enemyId", typeof(string), "Default null. Determines if drop should be appliead for enemy. You can get this from UnityExplorer mod or logs."),
@@ -73,7 +93,26 @@ namespace OutwardLootManager.Utility.Enums
                 [EventRegistryParams.LoadLootsXmlFilePath] = ("filePath", typeof(string), "Required. Used for loading custom loots from xml file."),
                 [EventRegistryParams.StoreLootsXmlFilePath] = ("filePath", typeof(string), "Optional. Default \"BepInEx/config/gymmed.Mods_Communicator/Loot_Manager\".Used for storing custom loots to xml file."),
                 // separated for publishers
-                [EventRegistryParams.LootRuleId] = ("lootRuleId", typeof(string), "Provides loot rule id.")
+                [EventRegistryParams.LootRuleId] = ("lootRuleId", typeof(string), "Provides loot rule id."),
+                [EventRegistryParams.TargetUid] = ("targetUid", typeof(string), "Optional. Direct target UID (character or item container) for apply/remove without scanning."),
+                [EventRegistryParams.TargetType] = ("targetType", typeof(string), "Optional. Target type: EnemyCharacter or ItemContainer."),
+                [EventRegistryParams.SourceId] = ("sourceId", typeof(string), "Optional but recommended. Source/mod identifier used for idempotent apply/remove (upsert key)."),
+                [EventRegistryParams.RequestId] = ("requestId", typeof(string), "Optional. Caller request id echoed in result events/logs."),
+                [EventRegistryParams.RemovalMode] = ("removalMode", typeof(string), "Optional. Removal mode: ChanceBudgetPercent, ItemCountPercent, or PerItemChance."),
+                [EventRegistryParams.RemovalPercent] = ("removalPercent", typeof(float), "Optional. Removal percent (0-100). Meaning depends on removalMode."),
+                [EventRegistryParams.RemovalBudgetBasis] = ("removalBudgetBasis", typeof(string), "Optional. Budget basis for ChanceBudgetPercent: ItemCount (default) or DropChanceWeight."),
+                [EventRegistryParams.ReductionPercent] = ("reductionPercent", typeof(float), "Optional. Pre-roll drop-definition reduction percent (0-100). Reduces rolls/counts/weights from base rule before generation."),
+                [EventRegistryParams.ReductionSeed] = ("reductionSeed", typeof(int), "Optional. Seed for deterministic reduction selection."),
+                [EventRegistryParams.IncreasePercent] = ("increasePercent", typeof(float), "Optional. Pre-roll drop-definition increase percent (0-100+). Increases loot chances/weights."),
+                [EventRegistryParams.IncreaseMode] = ("increaseMode", typeof(string), "Optional. Increase mode: RandomBudget (distribute extra budget randomly) or UniformScale (scale all chances relatively)."),
+                [EventRegistryParams.IncreaseSeed] = ("increaseSeed", typeof(int), "Optional. Seed for deterministic random increase."),
+                [EventRegistryParams.ContainerUid] = ("containerUid", typeof(string), "Optional. Item container UID to target."),
+                [EventRegistryParams.ContainerItemId] = ("containerItemId", typeof(int), "Optional. ItemContainer ItemID filter (e.g. specific chest type)."),
+                [EventRegistryParams.ContainerNameContains] = ("containerNameContains", typeof(string), "Optional. Case-insensitive substring match for container name."),
+                [EventRegistryParams.ContainerSpecialType] = ("containerSpecialType", typeof(string), "Optional. ItemContainer.SpecialContainerTypes name filter (e.g. Stash)."),
+                [EventRegistryParams.ItemIdPool] = ("itemIdPool", typeof(List<int>), "Optional. Pool of item IDs to pick from (convenience for group drops)."),
+                [EventRegistryParams.PoolPickMode] = ("poolPickMode", typeof(string), "Optional. Pool pick mode: OneRandom (default when pool provided) or All."),
+                [EventRegistryParams.PoolPickSeed] = ("poolPickSeed", typeof(int), "Optional. Seed for deterministic pool preselection (used when building rule)."),
             };
 
         public static (string key, Type type, string description) Get(EventRegistryParams param) => _registry[param];

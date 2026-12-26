@@ -14,13 +14,17 @@ using OutwardModsCommunicator.EventBus;
 using OutwardLootManager.Events;
 using OutwardLootManager.Managers;
 using OutwardLootManager.Drop;
+using OutwardLootManager.Apply;
+using OutwardLootManager.Targeting;
 using OutwardLootManager.Utility.Helpers.Static;
 using OutwardLootManager.Utility.Enums;
+using EntityFinder.Core.Containers;
 using UnityEngine;
 
 namespace OutwardLootManager
 {
     [BepInPlugin(GUID, NAME, VERSION)]
+    [BepInDependency(EntityFinder.EntityFinderPlugin.GUID, BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency(OutwardModsCommunicator.OMC.GUID, BepInDependency.DependencyFlags.SoftDependency)]
     public class OutwardLootManager : BaseUnityPlugin
     {
@@ -29,7 +33,7 @@ namespace OutwardLootManager
         // Choose a NAME for your project, generally the same as your Assembly Name.
         public const string NAME = "Loot Manager";
         // Increment the VERSION when you release a new version of your mod.
-        public const string VERSION = "0.0.6";
+        public const string VERSION = "0.1.0";
 
         public const string EVENT_BUS_ALL_GUID = "gymmed.loot_manager_*";
 
@@ -69,7 +73,7 @@ namespace OutwardLootManager
                 if(
                     _loadedDead && 
                     lootableOnDeath.m_lootDroppers != null &&
-                    BossRegistryManager.Instance.IsBoss(lootableOnDeath.Character) && 
+                    EnemyTargetingService.Instance.IsBoss(lootableOnDeath.Character) && 
                     !LootManager.Instance.HasDrops(lootableOnDeath)
                 )
                 {
@@ -90,7 +94,14 @@ namespace OutwardLootManager
 
                 foreach (LootRule lootRule in lootRules)
                 {
-                    LootManager.Instance.AddLootToLootableOnDeath(lootableOnDeath, lootRule.itemDropRate);
+                    // Apply via service so reduction/idempotent behavior is consistent.
+                    LootApplyService.Instance.ApplyRuleToCharacter(lootableOnDeath, new LootRule(lootRule.id)
+                    {
+                        itemDropRate = lootRule.itemDropRate,
+                        RemovalPolicy = null, // removal handled in postfix after generation
+                        ReductionPolicy = lootRule.ReductionPolicy,
+                        IncreasePolicy = lootRule.IncreasePolicy
+                    }, lootRule.id);
                 }
             }
             catch(Exception ex)
@@ -124,31 +135,25 @@ namespace OutwardLootManager
             return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         }
 
-        [HarmonyPatch(typeof(LootableOnDeath), nameof(LootableOnDeath.OnDeath))]
-        public class LootableOnDeath_OnDeath
+        internal static void ApplyContainerRules(ItemContainer container)
         {
-            static void Prefix(LootableOnDeath __instance, bool _loadedDead)
+            if (container == null)
+                return;
+
+            foreach (LootRule rule in LootRuleRegistryManager.Instance.lootRules.ToList())
             {
-#if DEBUG
-                LogMessage($"{__instance.Character.UID.Value} called me on death! {__instance.Character.Name}");
-#endif
-                OutwardLootManager.AddNewItemDrops(__instance, _loadedDead);
+                if (rule == null || rule.TargetKind != LootTargetKind.ItemContainer)
+                    continue;
+                if (!MatchesContainerRule(container, rule))
+                    continue;
+
+                LootApplyService.Instance.ApplyRuleToContainer(container, rule, rule.id, useIdempotencyStore: false);
             }
         }
 
-        [HarmonyPatch(typeof(ResourcesPrefabManager), nameof(ResourcesPrefabManager.Load))]
-        public class ResourcesPrefabManager_Load
+        internal static bool MatchesContainerRule(ItemContainer container, LootRule rule)
         {
-            static void Postfix(ResourcesPrefabManager __instance)
-            {
-#if DEBUG
-                // provide class and method separated by @ for easier live debugging
-                LogSL("ResourcesPrefabManager@Load called!");
-#endif
-                LootRulesSerializer.Instance.LoadPlayerCustomLoots();
-                //EventBusPublisher.SendEnchantmentDescriptions();
-                //SceneLoopActionHelpers.StartSceneTesting();
-            }
+            return EnemyTargetingService.Instance.MatchesContainer(container, rule);
         }
     }
 }

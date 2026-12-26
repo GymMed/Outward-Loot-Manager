@@ -1,33 +1,17 @@
-﻿using OutwardLootManager.Drop;
-using System;
+using OutwardLootManager.Drop;
+using OutwardLootManager.Events;
+using OutwardLootManager.Targeting;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using OutwardLootManager.Utility.Extensions;
-using OutwardModsCommunicator.EventBus;
-using OutwardLootManager.Events;
 
 namespace OutwardLootManager.Managers
 {
     public class LootRuleRegistryManager
     {
         private static LootRuleRegistryManager _instance;
+        public static LootRuleRegistryManager Instance => _instance ??= new LootRuleRegistryManager();
 
-        private LootRuleRegistryManager()
-        {
-        }
-
-        public static LootRuleRegistryManager Instance
-        {
-            get
-            {
-                if (_instance == null)
-                    _instance = new LootRuleRegistryManager();
-
-                return _instance;
-            }
-        }
+        private LootRuleRegistryManager() { }
 
         public List<LootRule> lootRules = new List<LootRule>();
 
@@ -41,7 +25,21 @@ namespace OutwardLootManager.Managers
 
         public void AppendLootRule(LootRule rule)
         {
-            lootRules.Add(rule);
+            if (rule == null) return;
+
+            if (!string.IsNullOrEmpty(rule.id))
+            {
+                int existingIndex = lootRules.FindIndex(r => r != null && r.id == rule.id);
+                if (existingIndex >= 0)
+                    lootRules[existingIndex] = rule;
+                else
+                    lootRules.Add(rule);
+            }
+            else
+            {
+                lootRules.Add(rule);
+            }
+
             EventBusPublisher.SendAppendLootRule(rule.id);
         }
 
@@ -61,17 +59,15 @@ namespace OutwardLootManager.Managers
             EventBusPublisher.SendRemoveLootRule(rule.id);
         }
 
+        public LootRule GetRuleById(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            return lootRules.FirstOrDefault(r => r != null && r.id == id);
+        }
+
         public List<LootRule> GetMatchingRules(Character character)
         {
-            List<LootRule> output = new List<LootRule>();
-
-            foreach(LootRule lootRule in lootRules)
-            {
-                if(lootRule.Matches(character))
-                    output.Add(lootRule);
-            }
-
-            return output;
+            return EnemyTargetingService.Instance.GetMatchingLootRules(character, lootRules).ToList();
         }
     }
 }

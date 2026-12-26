@@ -1,151 +1,183 @@
-﻿using OutwardLootManager.Managers;
-using OutwardLootManager.Utility.Enums;
-using OutwardLootManager.Utility.Extensions;
-using OutwardLootManager.Utility.Helpers.Static;
+using EntityFinder.Core;
+using EntityFinder.Core.Containers;
+using OutwardLootManager.Apply;
+using OutwardLootManager.Reduction;
+using OutwardLootManager.Removal;
+using OutwardLootManager.Targeting;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace OutwardLootManager.Drop
 {
+    /// <summary>
+    /// Loot rule = targeting criteria (library EnemyTargetRule) + loot payload (ItemDropRate) + optional removal policy.
+    /// </summary>
     public class LootRule
     {
-        public string id = null;
+        // Targeting criteria delegated to the reusable library rule.
+        public EnemyTargetRule Target { get; set; } = new EnemyTargetRule();
 
-        // Id has to be unique so it gets applied once on all criterias
-        public string enemyID = null;
-
-        public string enemyName = "";
-        public AreaFamily areaFamily = null;
-
-        public Character.Factions? faction;
-        public AreaManager.AreaEnum? area;
-
+        // Loot payload (OLM-specific).
         public ItemDropRate itemDropRate = null;
 
-        public bool isBoss = false;
-        public bool isBossPawn = false;
-        public bool isStoryBoss = false;
-        public bool isUniqueArenaBoss = false;
-        public bool isUniqueEnemy = false;
+        // Optional removal of existing/original container contents (req 2/3).
+        public RemovalPolicy RemovalPolicy { get; set; } = null;
 
-        public List<string> exceptNames = null;
-        public List<string> exceptIds = null;
+        // Optional pre-roll drop-definition reduction (shapes drop table before generation).
+        public DropReductionPolicy ReductionPolicy { get; set; } = null;
 
-        public LootRule(string id = null, string enemyId = null, string enemyName = "", 
-            AreaFamily areaFamily = null, ItemDropRate itemDropRate = null, 
+        // Optional pre-roll drop-definition increase.
+        public DropIncreasePolicy IncreasePolicy { get; set; } = null;
+
+        // Container targeting (req 4). When TargetKind is ItemContainer, character matching is ignored.
+        public LootTargetKind TargetKind { get; set; } = LootTargetKind.EnemyCharacter;
+        public string ContainerUid { get; set; } = null;
+        public int? ContainerItemId { get; set; } = null;
+        public string ContainerNameContains { get; set; } = null;
+        public string ContainerSpecialType { get; set; } = null;
+
+        // Backward-compatible area/family objects (OLM runtime types). Kept in sync with Target.
+        private AreaFamily _areaFamily;
+        private AreaManager.AreaEnum? _area;
+        private Character.Factions? _faction;
+
+        public LootRule(string id = null, string enemyId = null, string enemyName = "",
+            AreaFamily areaFamily = null, ItemDropRate itemDropRate = null,
             List<string> exceptNames = null, List<string> exceptIds = null)
         {
-            if (string.IsNullOrEmpty(id))
-                this.id = UID.Generate().Value;
-            else
-                this.id = id;
-
+            this.id = string.IsNullOrEmpty(id) ? UID.Generate().Value : id;
             this.enemyID = enemyId;
-            this.enemyName = enemyName;
+            this.enemyName = enemyName ?? string.Empty;
             this.areaFamily = areaFamily;
             this.itemDropRate = itemDropRate;
             this.exceptNames = exceptNames;
             this.exceptIds = exceptIds;
         }
 
+        public string id
+        {
+            get => Target.Id;
+            set => Target.Id = value;
+        }
+
+        // Strongest match: when set, matching is by enemy UID only.
+        public string enemyID
+        {
+            get => Target.EnemyID;
+            set => Target.EnemyID = value;
+        }
+
+        public string enemyName
+        {
+            get => Target.EnemyName ?? string.Empty;
+            set => Target.EnemyName = value ?? string.Empty;
+        }
+
+        public AreaFamily areaFamily
+        {
+            get => _areaFamily;
+            set
+            {
+                _areaFamily = value;
+                Target.AreaFamilyName = value?.FamilyName;
+            }
+        }
+
+        public Character.Factions? faction
+        {
+            get => _faction;
+            set
+            {
+                _faction = value;
+                Target.FactionIndex = value.HasValue ? (int?)value.Value : null;
+                Target.FactionName = value?.ToString();
+            }
+        }
+
+        public AreaManager.AreaEnum? area
+        {
+            get => _area;
+            set
+            {
+                _area = value;
+                if (value.HasValue)
+                {
+                    Target.AreaId = (int)value.Value;
+                    try
+                    {
+                        Area areaObj = AreaManager.Instance?.GetArea(value.Value);
+                        Target.AreaName = areaObj != null ? areaObj.GetName() : value.Value.ToString();
+                    }
+                    catch
+                    {
+                        Target.AreaName = value.Value.ToString();
+                    }
+                }
+                else
+                {
+                    Target.AreaId = null;
+                    Target.AreaName = null;
+                }
+            }
+        }
+
+        public bool isBoss
+        {
+            get => Target.IsBoss;
+            set => Target.IsBoss = value;
+        }
+
+        public bool isBossPawn
+        {
+            get => Target.IsBossPawn;
+            set => Target.IsBossPawn = value;
+        }
+
+        public bool isStoryBoss
+        {
+            get => Target.IsStoryBoss;
+            set => Target.IsStoryBoss = value;
+        }
+
+        public bool isUniqueArenaBoss
+        {
+            get => Target.IsUniqueArenaBoss;
+            set => Target.IsUniqueArenaBoss = value;
+        }
+
+        public bool isUniqueEnemy
+        {
+            get => Target.IsUniqueEnemy;
+            set => Target.IsUniqueEnemy = value;
+        }
+
+        public List<string> exceptNames
+        {
+            get => Target.ExceptNames;
+            set => Target.ExceptNames = value;
+        }
+
+        public List<string> exceptIds
+        {
+            get => Target.ExceptIds;
+            set => Target.ExceptIds = value;
+        }
+
+        public ContainerTargetRule ToContainerTargetRule()
+        {
+            return new ContainerTargetRule
+            {
+                Id = id,
+                ContainerUid = ContainerUid,
+                ContainerItemId = ContainerItemId,
+                NameContains = ContainerNameContains,
+                SpecialTypeName = ContainerSpecialType
+            };
+        }
+
         public bool Matches(Character character)
         {
-            if (character == null)
-                return false;
-
-            // ID match is strongest — if specified, ignore others
-            if (!string.IsNullOrEmpty(enemyID))
-                return character.UID.Value == enemyID;
-
-            // Otherwise check other optional filters
-            if (!string.IsNullOrEmpty(enemyName) &&
-                !character.Name.Equals(enemyName, StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            if (exceptIds != null && exceptIds.Contains(character.UID.Value))
-                return false;
-
-            if (exceptNames != null && exceptNames.Contains(character.Name))
-                return false;
-
-            if (faction.HasValue && character.Faction != faction.Value)
-                return false;
-
-            if (area.HasValue)
-            {
-                var currentArea = AreaManager.Instance.CurrentArea;
-                var ruleArea = AreaManager.Instance.GetArea(area.Value);
-
-                if (currentArea == null || ruleArea == null || currentArea.ID != ruleArea.ID)
-                    return false;
-            }
-
-            if (areaFamily != null)
-            {
-                if (!AreaFamiliesHelpers.DoesAreaFamilyMatch(areaFamily))
-                    return false;
-            }
-
-            if(isBoss)
-            {
-                if (!BossRegistryManager.Instance.IsBoss(character))
-                    return false;
-                return true;
-            }
-            else
-            {
-                if (BossRegistryManager.Instance.IsBoss(character))
-                    return false;
-            }
-
-            if(isUniqueArenaBoss)
-            {
-                if (!UniqueArenaBossesHelper.Enemies.TryGetEnum(character, out UniqueArenaBosses boss))
-                    return false;
-            }
-            else
-            {
-                if (BossRegistryManager.Instance.IsBossOfCategory(character, BossCategories.Arena))
-                    return false;
-            }
-
-            if(isStoryBoss)
-            {
-                if (!StoryBossesHelper.Enemies.TryGetEnum(character, out StoryBosseses boss))
-                    return false;
-            }
-            else
-            {
-                if (BossRegistryManager.Instance.IsBossOfCategory(character, BossCategories.Story))
-                    return false;
-            }
-
-            if(isBossPawn)
-            {
-                if (!BossPawnsHelper.Enemies.TryGetEnum(character, out BossPawns boss))
-                    return false;
-            }
-            else
-            {
-                if (BossRegistryManager.Instance.IsBossOfCategory(character, BossCategories.Pawn))
-                    return false;
-            }
-
-            if(isUniqueEnemy)
-            {
-                if (!UniqueEnemiesHelper.Enemies.TryGetEnum(character, out UniqueEnemies enemy))
-                    return false;
-            }
-            else
-            {
-                if (UniqueEnemiesHelper.Enemies.TryGetEnum(character, out UniqueEnemies enemy))
-                    return false;
-            }
-
-            return true;
+            return EnemyTargetingService.Instance.Matches(character, Target);
         }
     }
 }

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Xml.Serialization;
+using OutwardLootManager.Drop;
 
 namespace OutwardLootManager.Drop.Serialization
 {
@@ -73,5 +74,67 @@ namespace OutwardLootManager.Drop.Serialization
         [XmlElement("IsForUniqueEnemies")]
         [DefaultValue(false)]
         public bool IsUniqueEnemy { get; set; } = false;
+
+        // Removal (req 2/3)
+        [XmlElement("RemovalMode")]
+        [DefaultValue("")]
+        public string RemovalMode { get; set; } = "";
+
+        [XmlElement("RemovalPercent")]
+        [DefaultValue(0f)]
+        public float RemovalPercent { get; set; } = 0f;
+
+        [XmlElement("RemovalBudgetBasis")]
+        [DefaultValue("")]
+        public string RemovalBudgetBasis { get; set; } = "";
+
+        // Pre-roll reduction
+        [XmlElement("ReductionPercent")]
+        [DefaultValue(0f)]
+        public float ReductionPercent { get; set; } = 0f;
+
+        [XmlElement("ReductionSeed")]
+        [DefaultValue(null)]
+        public int? ReductionSeed { get; set; } = null;
+
+        // Pre-roll increase
+        [XmlElement("IncreasePercent")]
+        [DefaultValue(0f)]
+        public float IncreasePercent { get; set; } = 0f;
+
+        [XmlElement("IncreaseMode")]
+        [DefaultValue("")]
+        public string IncreaseMode { get; set; } = "";
+
+        [XmlElement("IncreaseSeed")]
+        [DefaultValue(null)]
+        public int? IncreaseSeed { get; set; } = null;
+
+        // Container targeting (req 4)
+        [XmlElement("TargetKind")]
+        [DefaultValue("")]
+        public string TargetKind { get; set; } = "";
+
+        [XmlElement("ContainerUid")]
+        [DefaultValue(null)]
+        public string ContainerUid { get; set; } = null;
+
+        [XmlElement("ContainerItemId")]
+        [DefaultValue(null)]
+        public int? ContainerItemId { get; set; } = null;
+
+        [XmlElement("ContainerNameContains")]
+        [DefaultValue(null)]
+        public string ContainerNameContains { get; set; } = null;
+
+        [XmlElement("ContainerSpecialType")]
+        [DefaultValue(null)]
+        public string ContainerSpecialType { get; set; } = null;
+
+        // Omit defaults/nulls to keep XML compact (XmlSerializer emits xsi:nil for nullable value types otherwise).
+        public bool ShouldSerializeTargetKind() => !LootRuleDefaults.IsDefaultTargetKind(TargetKind);
+        public bool ShouldSerializeContainerItemId() => ContainerItemId.HasValue;
+        public bool ShouldSerializeReductionSeed() => ReductionSeed.HasValue;
+        public bool ShouldSerializeIncreaseSeed() => IncreaseSeed.HasValue;
     }
 }

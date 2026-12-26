@@ -1,12 +1,12 @@
-﻿using OutwardLootManager.Drop;
+using OutwardLootManager.Apply;
+using OutwardLootManager.Drop;
 using OutwardLootManager.Drop.Serialization;
+using OutwardLootManager.Reduction;
+using OutwardLootManager.Removal;
 using OutwardLootManager.Utility.Helpers.Static;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Serialization;
 
@@ -53,7 +53,7 @@ namespace OutwardLootManager.Managers
             }
             catch (Exception ex)
             {
-                OutwardLootManager.LogSL($"Failed to load LootRules file at '{path}': {ex.Message}");
+                OutwardLootManager.LogSL($"Failed to load LootRules file at '{path}': {ex}");
                 return null;
             }
         }
@@ -70,6 +70,12 @@ namespace OutwardLootManager.Managers
         {
             try
             {
+                if (string.IsNullOrEmpty(path))
+                {
+                    OutwardLootManager.LogSL("LootRulesSerializer@LoadCustomLoots path is null/empty.");
+                    return;
+                }
+
                 if (!File.Exists(path))
                 {
                     OutwardLootManager.LogSL($"LootRulesSerializer@LoadCustomLoots file not found at: {path}");
@@ -86,7 +92,7 @@ namespace OutwardLootManager.Managers
             }
             catch (Exception ex)
             {
-                OutwardLootManager.LogSL($"LootRulesSerializer@LoadCustomLoots failed loading '{path}': {ex.Message}");
+                OutwardLootManager.LogSL($"LootRulesSerializer@LoadCustomLoots failed loading '{path}': {ex}");
             }
         }
 
@@ -94,13 +100,19 @@ namespace OutwardLootManager.Managers
         {
             try
             {
+                if (string.IsNullOrEmpty(filePath))
+                {
+                    OutwardLootManager.LogSL("LootRulesSerializer@SaveLootRulesToXml filePath is null/empty.");
+                    return;
+                }
+
                 var directory = Path.GetDirectoryName(filePath);
                 if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 {
                     Directory.CreateDirectory(directory);
                 }
 
-                var file = BuildLootRulesFile(lootRules);
+                var file = BuildLootRulesFile(lootRules ?? new List<LootRule>());
 
                 var serializer = new XmlSerializer(typeof(LootRulesFile));
 
@@ -117,54 +129,87 @@ namespace OutwardLootManager.Managers
             }
             catch (Exception ex)
             {
-                OutwardLootManager.LogSL($"LootRulesSerializer@SaveLootRulesToXml failed saving '{filePath}': {ex.Message}");
+                OutwardLootManager.LogSL($"LootRulesSerializer@SaveLootRulesToXml failed saving '{filePath}': {ex}");
             }
         }
 
         public List<LootRule> GetLootRules(LootRulesFile file)
         {
             List<LootRule> lootRules = new List<LootRule>();
+            if (file?.Rules == null)
+                return lootRules;
 
-            foreach(LootRuleSerializable loot in file.Rules)
+            foreach (LootRuleSerializable loot in file.Rules)
             {
-                List<ItemDropChance> itemsDropChances = new List<ItemDropChance>();
+                if (loot == null)
+                    continue;
 
-                foreach (ItemDropChanceSerializable itemDropChanceSerializable in loot.ItemDropRate.Drops)
+                try
                 {
-                    ItemDropChance itemDropChance = new ItemDropChance();
-                    itemDropChance.DropChance = itemDropChanceSerializable.DropChance;
-                    itemDropChance.ChanceReduction = itemDropChanceSerializable.ChanceReduction;
-                    itemDropChance.ItemID = itemDropChanceSerializable.ItemID;
-                    itemDropChance.MinDropCount = itemDropChanceSerializable.MinDropCount;
-                    itemDropChance.MaxDropCount = itemDropChanceSerializable.MaxDropCount;
-                    itemDropChance.MinDiceRollValue = itemDropChanceSerializable.MinDiceRollValue;
-                    itemDropChance.MaxDiceRollValue = itemDropChanceSerializable.MaxDiceRollValue;
+                    ItemDropRate itemDropRate = ItemDropRateXmlMapper.FromSerializable(loot.ItemDropRate);
 
-                    itemsDropChances.Add(itemDropChance);
+                    LootRule lootRule = new LootRule(loot.Id, loot.EnemyID, loot.EnemyName, AreaFamiliesHelpers.GetAreaFamilyByName(loot.AreaFamilyName), itemDropRate);
+
+                    lootRule.area = AreaHelpers.GetAreaEnumFromAreaName(loot.AreaName);
+                    lootRule.faction = loot.Faction;
+
+                    lootRule.exceptIds = loot.ExceptIds;
+                    lootRule.exceptNames = loot.ExceptNames;
+
+                    lootRule.isBoss = loot.IsBoss;
+                    lootRule.isBossPawn = loot.IsBossPawn;
+                    lootRule.isStoryBoss = loot.IsStoryBoss;
+                    lootRule.isUniqueArenaBoss = loot.IsUniqueArenaBoss;
+                    lootRule.isUniqueEnemy = loot.IsUniqueEnemy;
+
+                    if (!string.IsNullOrWhiteSpace(loot.RemovalMode) && loot.RemovalPercent > 0f)
+                    {
+                        if (Enum.TryParse(loot.RemovalMode, true, out RemovalMode removalMode))
+                        {
+                            RemovalBudgetBasis basis = RemovalBudgetBasis.ItemCount;
+                            if (!string.IsNullOrWhiteSpace(loot.RemovalBudgetBasis))
+                                Enum.TryParse(loot.RemovalBudgetBasis, true, out basis);
+                            lootRule.RemovalPolicy = new RemovalPolicy
+                            {
+                                Mode = removalMode,
+                                Percent = loot.RemovalPercent,
+                                BudgetBasis = basis
+                            };
+                        }
+                    }
+
+                    if (loot.ReductionPercent > 0f)
+                    {
+                        lootRule.ReductionPolicy = new DropReductionPolicy
+                        {
+                            Percent = loot.ReductionPercent,
+                            RandomSeed = loot.ReductionSeed
+                        };
+                    }
+
+                    if (loot.IncreasePercent > 0f)
+                    {
+                        lootRule.IncreasePolicy = new DropIncreasePolicy
+                        {
+                            Percent = loot.IncreasePercent,
+                            Mode = Enum.TryParse(loot.IncreaseMode, true, out DropIncreaseMode incMode) ? incMode : DropIncreaseMode.RandomBudget,
+                            RandomSeed = loot.IncreaseSeed
+                        };
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(loot.TargetKind) && Enum.TryParse(loot.TargetKind, true, out LootTargetKind targetKind))
+                        lootRule.TargetKind = targetKind;
+                    lootRule.ContainerUid = loot.ContainerUid;
+                    lootRule.ContainerItemId = loot.ContainerItemId;
+                    lootRule.ContainerNameContains = loot.ContainerNameContains;
+                    lootRule.ContainerSpecialType = loot.ContainerSpecialType;
+
+                    lootRules.Add(lootRule);
                 }
-
-                ItemDropRate itemDropRate = new ItemDropRate(itemsDropChances);
-                itemDropRate.EmptyDropChance = loot.ItemDropRate.EmptyDropChance;
-                itemDropRate.MaxDiceValue = loot.ItemDropRate.MaxDiceValue;
-                itemDropRate.MinNumberOfDrops = loot.ItemDropRate.MinDrops;
-                itemDropRate.MaxNumberOfDrops = loot.ItemDropRate.MaxDrops;
-                itemDropRate.CalculateChangeRequired = loot.ItemDropRate.CalculateChangeRequired;
-
-                LootRule lootRule = new LootRule(loot.Id, loot.EnemyID, loot.EnemyName, AreaFamiliesHelpers.GetAreaFamilyByName(loot.AreaFamilyName), itemDropRate);
-
-                lootRule.area = AreaHelpers.GetAreaEnumFromAreaName(loot.AreaName);
-                lootRule.faction = loot.Faction;
-
-                lootRule.exceptIds = loot.ExceptIds;
-                lootRule.exceptNames = loot.ExceptNames;
-
-                lootRule.isBoss = loot.IsBoss;
-                lootRule.isBossPawn = loot.IsBossPawn;
-                lootRule.isStoryBoss = loot.IsStoryBoss;
-                lootRule.isUniqueArenaBoss = loot.IsUniqueArenaBoss;
-                lootRule.isUniqueEnemy = loot.IsUniqueEnemy;
-
-                lootRules.Add(lootRule);
+                catch (Exception ex)
+                {
+                    OutwardLootManager.LogSL($"LootRulesSerializer@GetLootRules skipped rule '{loot?.Id}': {ex.Message}");
+                }
             }
 
             return lootRules;
@@ -177,55 +222,60 @@ namespace OutwardLootManager.Managers
                 Rules = new List<LootRuleSerializable>()
             };
 
+            if (lootRules == null)
+                return file;
+
             foreach (LootRule lootRule in lootRules)
             {
-                // Convert ItemDropRate -> ItemDropRateSerializable
-                var itemDropRateSerializable = new ItemDropRateSerializable
-                {
-                    Drops = new List<ItemDropChanceSerializable>(),
-                    EmptyDropChance = lootRule.itemDropRate.EmptyDropChance,
-                    MaxDiceValue = lootRule.itemDropRate.MaxDiceValue,
-                    MinDrops = lootRule.itemDropRate.MinNumberOfDrops,
-                    MaxDrops = lootRule.itemDropRate.MaxNumberOfDrops,
-                    CalculateChangeRequired = lootRule.itemDropRate.CalculateChangeRequired
-                };
+                if (lootRule == null)
+                    continue;
 
-                foreach (ItemDropChance drop in lootRule.itemDropRate.ListItemDropChance)
+                try
                 {
-                    var dropSerializable = new ItemDropChanceSerializable
+                    // Convert LootRule -> LootRuleSerializable
+                    var lootSerializable = new LootRuleSerializable
                     {
-                        ItemID = drop.ItemID,
-                        DropChance = drop.DropChance,
-                        ChanceReduction = drop.ChanceReduction,
-                        MinDropCount = drop.MinDropCount,
-                        MaxDropCount = drop.MaxDropCount,
-                        MinDiceRollValue = drop.MinDiceRollValue,
-                        MaxDiceRollValue = drop.MaxDiceRollValue
+                        Id = lootRule.id ?? null,
+                        EnemyID = lootRule.enemyID ?? null,
+                        EnemyName = lootRule.enemyName ?? "",
+                        AreaFamilyName = lootRule.areaFamily?.FamilyName ?? "",
+                        FactionName = lootRule.faction?.ToString() ?? "",
+                        AreaName = lootRule.area?.ToString() ?? "",
+                        ItemDropRate = ItemDropRateXmlMapper.ToSerializable(lootRule.itemDropRate),
+
+                        ExceptIds = lootRule.exceptIds ?? null,
+                        ExceptNames = lootRule.exceptNames ?? null,
+
+                        IsBoss = lootRule.isBoss,
+                        IsBossPawn = lootRule.isBossPawn,
+                        IsStoryBoss = lootRule.isStoryBoss,
+                        IsUniqueArenaBoss = lootRule.isUniqueArenaBoss,
+                        IsUniqueEnemy = lootRule.isUniqueEnemy,
+
+                        RemovalMode = lootRule.RemovalPolicy?.IsEnabled == true ? lootRule.RemovalPolicy.Mode.ToString() : "",
+                        RemovalPercent = lootRule.RemovalPolicy?.IsEnabled == true ? lootRule.RemovalPolicy.Percent : 0f,
+                        RemovalBudgetBasis = lootRule.RemovalPolicy?.IsEnabled == true ? lootRule.RemovalPolicy.BudgetBasis.ToString() : "",
+
+                        ReductionPercent = lootRule.ReductionPolicy?.IsEnabled == true ? lootRule.ReductionPolicy.Percent : 0f,
+                        ReductionSeed = lootRule.ReductionPolicy?.IsEnabled == true ? lootRule.ReductionPolicy.RandomSeed : null,
+
+                        IncreasePercent = lootRule.IncreasePolicy?.IsEnabled == true ? lootRule.IncreasePolicy.Percent : 0f,
+                        IncreaseMode = lootRule.IncreasePolicy?.IsEnabled == true ? lootRule.IncreasePolicy.Mode.ToString() : "",
+                        IncreaseSeed = lootRule.IncreasePolicy?.IsEnabled == true ? lootRule.IncreasePolicy.RandomSeed : null,
+
+                        TargetKind = LootRuleDefaults.IsDefaultTargetKind(lootRule.TargetKind) ? null : lootRule.TargetKind.ToString(),
+                        ContainerUid = lootRule.ContainerUid,
+                        ContainerItemId = lootRule.ContainerItemId,
+                        ContainerNameContains = lootRule.ContainerNameContains,
+                        ContainerSpecialType = lootRule.ContainerSpecialType
                     };
 
-                    itemDropRateSerializable.Drops.Add(dropSerializable);
+                    file.Rules.Add(lootSerializable);
                 }
-
-                // Convert LootRule -> LootRuleSerializable
-                var lootSerializable = new LootRuleSerializable
+                catch (Exception ex)
                 {
-                    Id = lootRule.id ?? null,
-                    EnemyID = lootRule.enemyID ?? null,
-                    EnemyName = lootRule.enemyName ?? "",
-                    AreaFamilyName = lootRule.areaFamily?.FamilyName ?? "",
-                    FactionName = lootRule.faction?.ToString() ?? "",
-                    AreaName = lootRule.area?.ToString() ?? "",
-                    ItemDropRate = itemDropRateSerializable,
-                    ExceptIds = lootRule.exceptIds ?? null,
-                    ExceptNames = lootRule.exceptNames ?? null,
-                    IsBoss = lootRule.isBoss,
-                    IsBossPawn = lootRule.isBossPawn,
-                    IsStoryBoss = lootRule.isStoryBoss,
-                    IsUniqueArenaBoss = lootRule.isUniqueArenaBoss,
-                    IsUniqueEnemy = lootRule.isUniqueEnemy
-                };
-
-                file.Rules.Add(lootSerializable);
+                    OutwardLootManager.LogSL($"LootRulesSerializer@BuildLootRulesFile skipped rule '{lootRule?.id}': {ex.Message}");
+                }
             }
 
             return file;

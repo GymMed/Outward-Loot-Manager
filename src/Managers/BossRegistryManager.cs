@@ -1,106 +1,97 @@
-﻿using OutwardLootManager.Utility.Data;
+using EntityFinder.Core;
+using OutwardLootManager.Targeting;
 using OutwardLootManager.Utility.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace OutwardLootManager.Managers
 {
+    /// <summary>
+    /// Compatibility facade over the library-backed EnemyTargetingService registry.
+    /// New code should prefer EnemyTargetingService.
+    /// </summary>
     public class BossRegistryManager
     {
         private static BossRegistryManager _instance;
+        public static BossRegistryManager Instance => _instance ??= new BossRegistryManager();
 
-        private BossRegistryManager()
-        {
-            RegisterEnum(StoryBossesHelper.Enemies, BossCategories.Story);
-            RegisterEnum(UniqueArenaBossesHelper.Enemies, BossCategories.Arena);
-            RegisterEnum(BossPawnsHelper.Enemies, BossCategories.Pawn);
-        }
+        private BossRegistryManager() { }
 
-        public static BossRegistryManager Instance
+        public bool TryGetBoss(string key, out BossID boss)
         {
-            get
+            if (EnemyTargetingService.Instance.Registry.TryGetEntry(key, out EnemyRegistryEntry entry))
             {
-                if (_instance == null)
-                    _instance = new BossRegistryManager();
-
-                return _instance;
+                boss = new BossID(ToBossCategory(entry.Category), entry.Group, null);
+                return true;
             }
+
+            boss = default;
+            return false;
         }
 
-        private readonly Dictionary<string, BossID> bossLookup =
-            new(StringComparer.Ordinal); // case-insensitive
+        public bool IsBoss(Character character) => EnemyTargetingService.Instance.IsBoss(character);
 
-        // Generic registration helper
-        private void RegisterEnum<T>(
-            Dictionary<T, EnemyIdentificationGroupData> mapping,
-            BossCategories category)
-            where T : Enum
+        public bool IsBossOfCategory(string key, BossCategories category)
         {
-            foreach (var kvp in mapping)
-            {
-                var enumKey = kvp.Key;
-                var groupData = kvp.Value;
+            string categoryName = ToCategoryName(category);
+            if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(categoryName))
+                return false;
 
-                // Create a BossID that represents this whole group
-                var bossId = new BossID(category, groupData, enumKey);
+            if (EnemyTargetingService.Instance.Registry.TryGetEntry(key, out EnemyRegistryEntry entry))
+                return string.Equals(entry.Category, categoryName, StringComparison.Ordinal);
 
-                // Register each enemy name from the group as a lookup key
-                foreach (var enemy in groupData.Enemies)
-                {
-
-                    if (!string.IsNullOrWhiteSpace(enemy.ID))
-                        bossLookup[GetIdentificatorFromEnemyIdentification(enemy)] = bossId;
-                    //if (!string.IsNullOrWhiteSpace(enemy.DisplayName))
-                    //    bossLookup[enemy.DisplayName] = bossId;
-
-                    //if (!string.IsNullOrWhiteSpace(enemy.InternalName))
-                    //    bossLookup[enemy.InternalName] = bossId;
-
-                    //if (!string.IsNullOrWhiteSpace(enemy.LocKey))
-                    //    bossLookup[enemy.LocKey] = bossId;
-                }
-            }
+            return false;
         }
-
-        public bool TryGetBoss(string key, out BossID boss) =>
-            bossLookup.TryGetValue(key, out boss);
-
-        public bool IsBoss(Character character) =>
-            bossLookup.ContainsKey(GetEnemyBossIdentificator(character));
-
-        public bool IsBossOfCategory(string key, BossCategories category) =>
-            TryGetBoss(key, out var boss) && boss.Category == category;
 
         public bool IsBossOfCategory(Character character, BossCategories category)
         {
-            return TryGetBoss(BossRegistryManager.GetEnemyBossIdentificator(character), out var boss) && boss.Category == category;
+            EnemyContext context = EnemyTargetingService.Instance.BuildContext(character);
+            return EnemyTargetingService.Instance.CategoryResolver.IsInCategory(context, ToCategoryName(category));
         }
 
-        public IEnumerable<BossID> GetBossesOfCategory(BossCategories category) =>
-            bossLookup.Values.Where(b => b.Category == category);
+        public IEnumerable<BossID> GetBossesOfCategory(BossCategories category)
+        {
+            string categoryName = ToCategoryName(category);
+            return EnemyTargetingService.Instance.Registry.GetEntries(categoryName)
+                .Select(e => new BossID(category, e.Group, null));
+        }
 
         public static string GetEnemyBossIdentificator(Character character)
         {
-            // it would be better to use scene names instead of area names that do collide with unknown arena's
-            string location = AreaManager.Instance.CurrentArea?.GetName();
-
-            if (string.IsNullOrEmpty(location))
-                return character.UID.Value;
-
-            return $"{character.UID.Value}_{FixAreaNameForCode(location)}";
+            return EnemyRegistry.BuildKey(EnemyTargetingService.Instance.BuildContext(character));
         }
 
-        public static string GetIdentificatorFromEnemyIdentification(EnemyIdentificationData enemy)
+        public static string GetIdentificatorFromEnemyIdentification(EnemyIdentity enemy)
         {
-            return $"{enemy.ID}_{FixAreaNameForCode(enemy.GameLocation)}";
+            return enemy?.GetRegistryKey() ?? string.Empty;
         }
 
         public static string FixAreaNameForCode(string name)
         {
-            return name.Trim().Replace(' ', '_');
+            return EnemyRegistry.NormalizeLocation(name);
+        }
+
+        private static string ToCategoryName(BossCategories category)
+        {
+            return category switch
+            {
+                BossCategories.Story => EnemyCategories.StoryBoss,
+                BossCategories.Arena => EnemyCategories.UniqueArenaBoss,
+                BossCategories.Pawn => EnemyCategories.BossPawn,
+                _ => category.ToString()
+            };
+        }
+
+        private static BossCategories ToBossCategory(string category)
+        {
+            if (string.Equals(category, EnemyCategories.StoryBoss, StringComparison.Ordinal))
+                return BossCategories.Story;
+            if (string.Equals(category, EnemyCategories.UniqueArenaBoss, StringComparison.Ordinal))
+                return BossCategories.Arena;
+            if (string.Equals(category, EnemyCategories.BossPawn, StringComparison.Ordinal))
+                return BossCategories.Pawn;
+            return BossCategories.Story;
         }
     }
 }

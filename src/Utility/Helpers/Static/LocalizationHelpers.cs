@@ -1,12 +1,7 @@
-﻿using OutwardLootManager.Utility.Enums;
+using OutwardLootManager.Utility.Extensions;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using UnityEngine.Analytics;
-using OutwardLootManager.Utility.Extensions;
-using uNature.Wrappers.Linq;
+using EntityFinder.GameData.Enemies;
 
 namespace OutwardLootManager.Utility.Helpers.Static
 {
@@ -19,13 +14,13 @@ namespace OutwardLootManager.Utility.Helpers.Static
             string areaName = "";
             bool found = false;
 
-            foreach(KeyValuePair<T, string> kvp in locations)
+            foreach (KeyValuePair<T, string> kvp in locations)
             {
-                foreach(Area area in AreaManager.Instance.Areas)
+                foreach (Area area in AreaManager.Instance.Areas)
                 {
                     areaName = area.GetName();
 
-                    if(kvp.Value.Equals(areaName, StringComparison.OrdinalIgnoreCase))
+                    if (kvp.Value.Equals(areaName, StringComparison.OrdinalIgnoreCase))
                     {
                         OutwardLootManager.LogMessage($"{{ {typeof(T).Name}.{kvp.Key.ToString()}, \"{areaName}\" }},");
                         found = true;
@@ -33,12 +28,11 @@ namespace OutwardLootManager.Utility.Helpers.Static
                     }
                 }
 
-                if(found)
+                if (found)
                     found = false;
                 else
                     OutwardLootManager.LogMessage($"{{ {typeof(T).Name}.{kvp.Key.ToString()}, \"---{locations[kvp.Key]}---\" }},");
             }
-
         }
 
         public static string GetAllLocalizationsForEnum<T>(Dictionary<T, string> names) where T : Enum
@@ -52,7 +46,6 @@ namespace OutwardLootManager.Utility.Helpers.Static
                 if (string.IsNullOrEmpty(enumName))
                     continue;
 
-                // Use typeof(T).Name to insert enum type name dynamically
                 output += $"{{ {typeof(T).Name}.{enumName}, \"{kvp.Key}\" }},\n";
             }
 
@@ -63,22 +56,22 @@ namespace OutwardLootManager.Utility.Helpers.Static
         {
             string output = "";
 
-            output += GetSeparationForTypeAndLocalization<UniqueEnemies>(UniqueEnemiesHelper.Enemies.GetFirstDisplayNameFromGroup());
-            output += GetSeparationForTypeAndLocalization<UniqueArenaBosses>(UniqueArenaBossesHelper.Enemies.GetFirstDisplayNameFromGroup());
-            output += GetSeparationForTypeAndLocalization<BossPawns>(BossPawnsHelper.Enemies.GetFirstDisplayNameFromGroup());
-            output += GetSeparationForTypeAndLocalization<StoryBosseses>(StoryBossesHelper.Enemies.GetFirstDisplayNameFromGroup());
+            // Reuse EntityFinder library datasets (single source of truth).
+            output += GetSeparationForTypeAndLocalization(UniqueEnemyDataset.Instance.Groups, "UniqueEnemy");
+            output += GetSeparationForTypeAndLocalization(UniqueArenaBossDataset.Instance.Groups, "UniqueArenaBoss");
+            output += GetSeparationForTypeAndLocalization(BossPawnDataset.Instance.Groups, "BossPawn");
+            output += GetSeparationForTypeAndLocalization(StoryBossDataset.Instance.Groups, "StoryBoss");
 
             return output;
         }
 
-        public static string GetSeparationForTypeAndLocalization<T>(Dictionary<T, string> names) where T : Enum
+        public static string GetSeparationForTypeAndLocalization<T>(IReadOnlyDictionary<T, EntityFinder.Core.EnemyIdentityGroup> groups, string label = null) where T : Enum
         {
+            string typeName = label ?? typeof(T).Name;
             string output = "";
-
-            output += $"{typeof(T).Name} Start \n";
-            output += GetAllLocalizationsForEnum<T>(names);
-            output += $"{typeof(T).Name} End \n";
-
+            output += $"{typeName} Start \n";
+            output += GetAllLocalizationsForEnum(groups.GetFirstDisplayNameFromGroup());
+            output += $"{typeName} End \n";
             return output;
         }
 

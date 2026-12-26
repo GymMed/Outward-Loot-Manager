@@ -16,6 +16,9 @@
 	<a href="https://github.com/GymMed/Outward-Mods-Communicator/releases/latest">
 		<img src="https://img.shields.io/badge/Mods_Communicator-v1.2.0-D4BD00" alt="Mods Communicator Version">
 	</a>
+	<a href="https://thunderstore.io/c/outward/p/GymMed/Entity_Finder/">
+		<img src="https://img.shields.io/badge/Entity_Finder-v0.0.1-D9898A" alt="Entity Finder Dependency">
+	</a>
 </div>
 
 Outward mod that allows you to assign loots to enemies using [Mods Communicator](https://github.com/GymMed/Outward-Mods-Communicator) to send events.
@@ -307,6 +310,187 @@ EventBus.Publish("gymmed.loot_manager_*", "LootRulesSerializer@SaveLootRulesToXm
 </details>
 </details>
 
+<details>
+    <summary>Add Loot To Container</summary>
+Event Name: <code>AddLootToContainer</code><br>
+Registers a loot rule for item containers/chests. The rule is applied when the container generates contents.<br>
+Requires at least one container selector: <code>containerUid</code>/<code>containerItemId</code>/<code>containerNameContains</code>/<code>containerSpecialType</code>.<br>
+Requires one of the item/itemDropChance/ListItemDropChance information.
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+var payload = new EventPayload
+{
+    ["lootId"] = "my_mod_chest_loot",
+    ["sourceId"] = "MyMod",
+    ["containerSpecialType"] = "Stash",
+    ["itemId"] = 4000010,
+    ["dropChance"] = 100,
+};
+EventBus.Publish("gymmed.loot_manager_*", "AddLootToContainer", payload);</code></pre>
+</details>
+</details>
+
+<details>
+    <summary>Remove Original Loot</summary>
+Event Name: <code>RemoveOriginalLoot</code><br>
+Registers a rule that removes original/generated loot from matching targets (characters or containers).<br>
+Requires <code>removalMode</code> (<code>ChanceBudgetPercent</code>|<code>ItemCountPercent</code>|<code>PerItemChance</code>) and <code>removalPercent</code> (0-100).<br>
+Optional: <code>removalBudgetBasis</code> (<code>ItemCount</code> default, or <code>DropChanceWeight</code>).
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+var payload = new EventPayload
+{
+    ["lootId"] = "my_mod_remove_half",
+    ["sourceId"] = "MyMod",
+    ["isForBosses"] = true,
+    ["removalMode"] = "ItemCountPercent",
+    ["removalPercent"] = 50f,
+};
+EventBus.Publish("gymmed.loot_manager_*", "RemoveOriginalLoot", payload);</code></pre>
+</details>
+</details>
+
+<details>
+    <summary>Apply Loot To Target By UID</summary>
+Event Name: <code>ApplyLootToTargetByUid</code><br>
+Directly applies loot/removal to a specific target UID (no scan). OEB-style target+source idempotent apply.<br>
+Requires <code>targetUid</code>. Provide drop payload and/or removal payload.
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+var payload = new EventPayload
+{
+    ["requestId"] = "req_1",
+    ["targetUid"] = "myTargetUid",
+    ["targetType"] = "EnemyCharacter", // or ItemContainer
+    ["sourceId"] = "MyMod",
+    ["lootId"] = "my_rule",
+    ["itemId"] = 4000010,
+    ["dropChance"] = 100,
+};
+EventBus.Publish("gymmed.loot_manager_*", "ApplyLootToTargetByUid", payload);</code></pre>
+</details>
+</details>
+
+<details>
+    <summary>Remove Loot From Target By UID</summary>
+Event Name: <code>RemoveLootFromTargetByUid</code><br>
+Directly removes original loot from a specific target UID (no scan). Idempotent by <code>sourceId</code>+<code>lootId</code>.<br>
+Requires <code>targetUid</code>, <code>removalMode</code>, and <code>removalPercent</code>.
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+var payload = new EventPayload
+{
+    ["targetUid"] = "myTargetUid",
+    ["sourceId"] = "MyMod",
+    ["lootId"] = "my_remove_rule",
+    ["removalMode"] = "ItemCountPercent",
+    ["removalPercent"] = 50f,
+};
+EventBus.Publish("gymmed.loot_manager_*", "RemoveLootFromTargetByUid", payload);</code></pre>
+</details>
+</details>
+
+<details>
+    <summary>Set Loot Reduction</summary>
+Event Name: <code>SetLootReduction</code><br>
+Sets/updates pre-roll drop-definition reduction for an existing loot rule (by <code>lootId</code>).<br>
+Requires <code>lootId</code> and <code>reductionPercent</code> (0-100). Optional: <code>reductionSeed</code>.
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+var payload = new EventPayload
+{
+    ["lootId"] = "my_rule",
+    ["reductionPercent"] = 50f,
+    ["reductionSeed"] = 123, // optional deterministic
+};
+EventBus.Publish("gymmed.loot_manager_*", "SetLootReduction", payload);</code></pre>
+</details>
+</details>
+
+<details>
+    <summary>Set Loot Increase</summary>
+Event Name: <code>SetLootIncrease</code><br>
+Sets/updates pre-roll drop-definition increase for an existing loot rule (by <code>lootId</code>).<br>
+Requires <code>lootId</code> and <code>increasePercent</code>. Optional: <code>increaseMode</code> (<code>RandomBudget</code>|<code>UniformScale</code>), <code>increaseSeed</code>.
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+var payload = new EventPayload
+{
+    ["lootId"] = "my_rule",
+    ["increasePercent"] = 25f,
+    ["increaseMode"] = "UniformScale",
+};
+EventBus.Publish("gymmed.loot_manager_*", "SetLootIncrease", payload);</code></pre>
+</details>
+</details>
+
+<details>
+    <summary>Increase Loot Chances Uniform</summary>
+Event Name: <code>IncreaseLootChancesUniform</code><br>
+Convenience event: uniformly increases all loot chances/weights by percent for an existing loot rule (by <code>lootId</code>).<br>
+Requires <code>lootId</code> and <code>increasePercent</code>.
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+var payload = new EventPayload
+{
+    ["lootId"] = "my_rule",
+    ["increasePercent"] = 25f,
+};
+EventBus.Publish("gymmed.loot_manager_*", "IncreaseLootChancesUniform", payload);</code></pre>
+</details>
+</details>
+
+<details>
+    <summary>Remove Loot Rule By Id</summary>
+Event Name: <code>RemoveLootRuleById</code><br>
+Removes a registered loot rule by <code>lootId</code>. No-op if not found.
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+var payload = new EventPayload
+{
+    ["lootId"] = "my_rule",
+};
+EventBus.Publish("gymmed.loot_manager_*", "RemoveLootRuleById", payload);</code></pre>
+</details>
+</details>
+
+<details>
+    <summary>Clear Applied Loot State</summary>
+Event Name: <code>ClearAppliedLootState</code><br>
+Clears in-memory direct-apply idempotency state so source-tagged direct UID applies can be reapplied.
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+EventBus.Publish("gymmed.loot_manager_*", "ClearAppliedLootState", new EventPayload());</code></pre>
+</details>
+</details>
+
 </details>
 
 <details>
@@ -372,10 +556,44 @@ public static void YourMethod(EventPayload payload)
 </details>
 </details>
 
+<details>
+    <summary>Apply Result</summary>
+Event Name: <code>LootManager@ApplyResult</code><br>
+Published by Loot Manager after direct UID apply/remove operations.
+
+<details>
+    <summary>Example</summary>
+<pre><code>using OutwardModsCommunicator;
+...
+public void Awake()
+{
+    EventBus.Subscribe(
+        "gymmed.loot_manager",
+        "LootManager@ApplyResult",
+        OnLootApplyResult
+    );
+}
+
+public static void OnLootApplyResult(EventPayload payload)
+{
+    if (payload == null) return;
+    bool success = payload.Get&lt;bool&gt;("success", false);
+    string targetUid = payload.Get&lt;string&gt;("targetUid", null);
+    string operation = payload.Get&lt;string&gt;("operation", null);
+    string reason = payload.Get&lt;string&gt;("reason", null);
+    // Your code...
+}</code></pre>
+</details>
+</details>
+
 </details>
 
 <details>
     <summary>Unique Enemies</summary>
+<strong>Note:</strong> Up-to-date enemy identification data (IDs, names, categories) is maintained in
+<a href="https://github.com/GymMed/Outward-Entity-Finder">Entity Finder</a>
+(<a href="https://thunderstore.io/c/outward/p/GymMed/Entity_Finder/">Thunderstore</a>), which this mod uses as a dependency.
+The list below is kept as a reference snapshot.<br><br>
 If you going to provide only <code>enemyName</code> and that enemy is unique
 make sure to provide one of <code>isForBosses</code>,
 <code>isForBossPawns</code>, <code>isForStoryBosses</code>,
@@ -3038,6 +3256,141 @@ Warriors</i>, do not drop loot because they never trigger the
 </details>
 </details>
 
+## New features (0.0.6+)
+
+### OEB-style integration (what applies to OLM)
+OLM now supports the same integration style patterns that are useful for stat mods:
+- **Direct target-by-UID apply (no scan):** apply/remove to a specific character or item container UID.
+- **Source-tagged idempotency:** provide `sourceId` (and `lootId`/rule id) so re-applies do not duplicate.
+- **Result callback/log:** OLM publishes `LootManager@ApplyResult` after direct UID operations (also logs to SideLoader log).
+
+### New events
+
+#### AddLootToContainer
+Registers a loot rule for item containers/chests. The rule is applied when the container generates contents.
+
+Payload fields:
+- `lootId` (string, optional) - rule/source key for later updates/removal.
+- `sourceId` (string, recommended) - idempotency owner.
+- container selector (at least one): `containerUid`, `containerItemId`, `containerNameContains`, `containerSpecialType` (`ItemContainer.SpecialContainerTypes` name, e.g. `Stash`).
+- drop payload: same as existing (`itemId`/`itemDropChance`/`listOfItemDropChances` + drop-rate options).
+
+Example:
+```csharp
+var payload = new EventPayload
+{
+    ["lootId"] = "my_mod_chest_loot",
+    ["sourceId"] = "MyMod",
+    ["containerSpecialType"] = "Stash",
+    ["itemId"] = 4000010,
+    ["dropChance"] = 100,
+};
+EventBus.Publish("gymmed.loot_manager_*", "AddLootToContainer", payload);
+```
+
+#### RemoveOriginalLoot
+Registers a removal rule for original/generated loot. Can target characters (existing rule criteria) or containers (container selector + `targetType` = `ItemContainer`).
+
+Payload fields:
+- `removalMode` (string, required): `ChanceBudgetPercent` | `ItemCountPercent` | `PerItemChance`
+- `removalPercent` (float, required): `0-100`
+- `removalBudgetBasis` (string, optional): `ItemCount` (default) or `DropChanceWeight` (use item/entry weight when available). Use `DropChanceWeight` for "X% of weights/chances" behavior.
+- `sourceId` / `lootId` recommended for idempotent behavior
+- target selectors: same as `AddLoot` for characters, or container selector fields for containers.
+
+Removal modes:
+- `ChanceBudgetPercent`: randomly picks items until the removed cap is reached or closest to the target percent (basis controlled by `removalBudgetBasis`).
+- `ItemCountPercent`: removes a rounded percent of candidate items (random unique picks).
+- `PerItemChance`: each candidate item is rolled independently.
+
+Example (remove ~50% of original loot from matching enemies):
+```csharp
+var payload = new EventPayload
+{
+    ["lootId"] = "my_mod_remove_half",
+    ["sourceId"] = "MyMod",
+    ["isForBosses"] = true,
+    ["removalMode"] = "ItemCountPercent",
+    ["removalPercent"] = 50f,
+};
+EventBus.Publish("gymmed.loot_manager_*", "RemoveOriginalLoot", payload);
+```
+
+#### ApplyLootToTargetByUid (direct, no scan)
+Applies drops/removal directly to a specific target UID.
+
+Payload fields:
+- `targetUid` (string, required)
+- `targetType` (string, optional): `EnemyCharacter` or `ItemContainer` (auto-detected when possible)
+- `sourceId` (recommended), `lootId`, `requestId`
+- drop payload and/or `removalMode` + `removalPercent`
+
+#### RemoveLootFromTargetByUid (direct, no scan)
+Removes original loot from a specific target UID.
+
+Payload fields:
+- `targetUid` (required), `targetType` (optional)
+- `sourceId` (recommended), `lootId`, `requestId`
+- `removalMode` + `removalPercent`
+
+#### RemoveLootRuleById (new command)
+Removes a registered loot rule by `lootId` (incoming command). No-op if not found. `AppendLootRule`/add events also upsert by `lootId` (same id replaces previous rule).
+
+#### ClearAppliedLootState (new command)
+Clears in-memory direct-apply idempotency state so source-tagged direct UID applies can be reapplied.
+
+#### itemIdPool convenience (new)
+AddLoot* payloads can provide `itemIdPool` (list of item IDs) instead of manual drop-chance lists.
+- `poolPickMode`: `OneRandom` (default) or `All`
+- `poolPickSeed`: optional deterministic preselection
+
+`OneRandom` builds an equal-weight 1-roll drop (random pick from group).
+
+### Result event
+`LootManager@ApplyResult` (published by OLM) payload:
+- `requestId`, `targetUid`, `targetType`, `sourceId`, `ruleId`, `operation`, `success`, `addedDrops`, `removedItems`, `reason`
+
+### Pre-roll drop-definition reduction (new)
+`reductionPercent` (0-100) + optional `reductionSeed` can be added to loot rules (XML/event payload) to reduce the **base** drop definition before generation (not post-hoc item removal).
+
+What can be reduced (random combination, budget-based):
+- roll count (`MinNumberOfDrops` / `MaxNumberOfDrops`)
+- item stack count range (`MinDropCount` / `MaxDropCount`) e.g. `2-4` @50% => `1-2`
+- drop chance/weights
+
+Example:
+```csharp
+var payload = new EventPayload
+{
+    ["lootId"] = "my_rule",
+    ["sourceId"] = "MyMod",
+    ["reductionPercent"] = 50f,
+    ["reductionSeed"] = 123 // optional (deterministic)
+};
+EventBus.Publish("gymmed.loot_manager_*", "SetLootReduction", payload);
+```
+
+Paths (same as existing rules):
+- **Character/LootableOnDeath:** adjusted clone is attached once per lootable instance/rule (idempotent), then game rolls naturally on death.
+- **ItemContainer:** adjusted clone is applied at generation time (first interaction/generation hook), once per container instance marker; base rule is never mutated so refresh/regeneration uses the original base + reduction.
+
+### Pre-roll drop-chance increase (new)
+Two modes (same paths as reduction/rules):
+
+- **RandomBudget** (default): calculates extra budget from `%` and distributes added weight units randomly across loot chances.
+- **UniformScale**: increases each loot chance/weight relatively by `%` (proportions preserved).
+
+Events:
+- `SetLootIncrease` (by `lootId`, supports `increasePercent`, `increaseMode`=`RandomBudget|UniformScale`, optional `increaseSeed`)
+- `IncreaseLootChancesUniform` (convenience, by `lootId` + `increasePercent`)
+
+You can also pass `increasePercent`/`increaseMode`/`increaseSeed` on AddLoot* rule payloads.
+
+### Notes
+- Container add/remove is applied on container content generation and is guarded to avoid duplicate application on the same container instance.
+- Direct UID operations are idempotent when `sourceId` is provided (same source+target+rule+operation is skipped).
+- Area/container reset behavior depends on game lifecycle; use `sourceId`/`lootId` consistently so OLM can safely reapply.
+
 ## Can I find full project example how to use this?
 
 You can view [outward enchantments balancer pack here](https://github.com/GymMed/Outward-Enchantments-Balancer-Pack).
@@ -3049,7 +3402,7 @@ To manually set up, do the following
 1. Create the directory: `Outward\BepInEx\plugins\OutwardLootManager\`.
 2. Extract the archive into any directory(recommend empty).
 3. Move the contents of the plugins\ directory from the archive into the `BepInEx\plugins\OutwardLootManager\` directory you created.
-4. It should look like `Outward\BepInEx\plugins\OutwardSceneTester\OutwardLootManager.dll`
+4. It should look like `Outward\BepInEx\plugins\OutwardLootManager\OutwardLootManager.dll`
    Launch the game.
 
 ### If you liked the mod leave a star on [GitHub](https://github.com/GymMed/Outward-Loot-Manager) it's free
